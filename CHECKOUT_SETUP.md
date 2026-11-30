@@ -33,6 +33,6 @@ The static site (GitHub Pages) calls a Vercel function that saves the order in S
 ## Known limits
 - Distance is straight-line from the postcode centre, so addresses near 10 km / 30 km can fall either side. Adjust `FREE_KM` / `MID_KM` in `api/_lib/shared.js` and the same constants in `order-form.js`.
 - If the customer cancels at Stripe they return to an empty form (details are deliberately not stored in the browser).
-- Stock check and order insert are not one database transaction; a very rare simultaneous checkout could oversell by a few. Review paid orders against the 50/150 caps.
+- A paid order only keeps its stock once the webhook marks it `paid`. If webhooks are not arriving, stock is released after 35 minutes, so check Stripe deliveries.
 - No rate limiting on `/api/create-checkout`; enable Vercel Firewall rate limiting if abuse appears.
 - This repo's older `payment-links.js` / `payments.js` are no longer used by the order page.
