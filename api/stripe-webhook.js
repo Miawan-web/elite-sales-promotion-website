@@ -63,6 +63,10 @@ module.exports = async (req, res) => {
     event = getStripe().webhooks.constructEvent(await rawBody(req), req.headers['stripe-signature'], process.env.STRIPE_WEBHOOK_SECRET);
   } catch (e) { res.statusCode = 400; return res.end('Invalid signature'); }
 
+  // With a Connect account, only act on events from that account (use a Connect webhook endpoint).
+  const acct = process.env.STRIPE_CONNECTED_ACCOUNT_ID;
+  if (acct && event.account !== acct) { res.statusCode = 200; return res.end('ignored'); }
+
   const db = getSupabase();
   try {
     const s = event.data.object;

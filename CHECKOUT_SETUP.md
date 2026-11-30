@@ -10,7 +10,7 @@ The static site (GitHub Pages) calls a Vercel function that saves the order in S
 
 ## One-time setup
 1. **Supabase**: create a project, open SQL Editor, run `supabase/schema.sql`.
-2. **Stripe**: no products needed (prices are sent per order). Create the webhook endpoint `https://<your-vercel-domain>/api/stripe-webhook` for events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`. Copy its signing secret.
+2. **Stripe**: no products needed (prices are sent per order). Create the webhook endpoint `https://<your-vercel-domain>/api/stripe-webhook` for events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`. Copy its signing secret. If you set `STRIPE_CONNECTED_ACCOUNT_ID`, create the endpoint as a **Connect** webhook ("Listen to events on Connected accounts") so events from that account are delivered; the secret is that endpoint's.
 3. **Vercel**: import this GitHub repo as a project and add these Environment Variables (never commit them):
 
 | Name | Value |
@@ -21,6 +21,7 @@ The static site (GitHub Pages) calls a Vercel function that saves the order in S
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key (server only) |
 | `SITE_URL` | `https://www.elitesalespromotion.com` |
 | `ALLOWED_ORIGINS` | `https://www.elitesalespromotion.com` (comma separated) |
+| `STRIPE_CONNECTED_ACCOUNT_ID` | only if payments go to a Stripe Connect account: its id (`acct_…`). Checkout is then created as a direct charge on that account. Leave blank to charge the account that owns the secret key |
 | `RESEND_API_KEY` | optional, for confirmation emails (verify the sending domain in Resend) |
 | `FROM_EMAIL` | optional, e.g. `ESP Hampers <orders@elitesalespromotion.com>` |
 | `ADMIN_EMAIL` | optional, defaults to Admin@elitesalespromotion.com |

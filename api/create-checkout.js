@@ -53,6 +53,9 @@ module.exports = async (req, res) => {
     }
 
     const site = (process.env.SITE_URL || '').replace(/\/$/, '');
+    // If sales go to a Stripe Connect account, create the session as a direct charge on that account.
+    const acct = process.env.STRIPE_CONNECTED_ACCOUNT_ID;
+    if (acct && !/^acct_[A-Za-z0-9]+$/.test(acct)) throw new Error('STRIPE_CONNECTED_ACCOUNT_ID is not a valid account id');
     const session = await getStripe().checkout.sessions.create({
       mode: 'payment',
       line_items: lineItems,
@@ -63,7 +66,7 @@ module.exports = async (req, res) => {
       expires_at: Math.floor(Date.now() / 1000) + 31 * 60,
       success_url: site + '/christmas-hampers/thanks.html',
       cancel_url: site + '/christmas-hampers/order.html?cancelled=1'
-    });
+    }, acct ? { stripeAccount: acct } : undefined);
     const { error: uErr } = await db.from('orders').update({ stripe_session_id: session.id }).eq('id', orderId);
     if (uErr) throw uErr;
 
