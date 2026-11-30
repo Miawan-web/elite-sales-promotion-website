@@ -1,6 +1,6 @@
 // Eric: paste each real Stripe Payment Link between the quotes. Leave blank until ready.
 window.ESP_PAYMENT_LINKS = {
-  "festive-joy": "", // A$99
-  "scent-and-sweet": "", // A$199
-  "grand-celebration": "" // A$299
+  "festive-joy": "https://checkout.stripe.com/g/pay/cs_live_agnsTC2n4YDIi8GSIw9BNTWeZm6ZtRiGudFysBXy4JwLfH13rnSvr9eN0L#fidnandhYHdWcXxpYCc%2FJ2FgY2RwaXEnKSdicyc%2FNiknZHVsTmB8Jz8ndW5aaWxzYFowNFZJbG5QQD1mQVFiYEFRa042fU5QTXB9NDNwfHZ8S1xpNFJfUF1%2Ff3c9NktiNkFPYjxwSTxXY0RpYnM8SDJAaHFMX2AzUU9udnJ9NkdgbEdUNFBJTjIyTjU1aTM9N19mQHUnKSdjd2poVmB3c2B3Jz9xd3BgKSdnZGZuYndqcGthRmppancnPycmY2NjY2NjJyknaWR8anBxUXx1YCc%2FJ3Zsa2JpYFpscWBoJ3gl", // A$99
+  "scent-and-sweet": "https://checkout.stripe.com/g/pay/cs_live_agv5LfCv9StEHWemnBE8d0ZjVhaPG6rZMSjITX2663KFfV33sL8qBt3auc#fidnandhYHdWcXxpYCc%2FJ2FgY2RwaXEnKSdicyc%2FNiknZHVsTmB8Jz8ndW5aaWxzYFowNFZJbG5QQD1mQVFiYEFRa042fU5QTXB9NDNwfHZ8S1xpNFJfUF1%2Ff3c9NktiNkFPYjxwSTxXY0RpYnM8SDJAaHFMX2AzUU9udnJ9NkdgbEdUNFBJTjIyTjU1aTM9N19mQHUnKSdjd2poVmB3c2B3Jz9xd3BgKSdnZGZuYndqcGthRmppancnPycmY2NjY2NjJyknaWR8anBxUXx1YCc%2FJ3Zsa2JpYFpscWBoJ3gl", // A$199
+  "grand-celebration": "https://checkout.stripe.com/g/pay/cs_live_agZ5qNvJ7bYXqhpuH0lA6IxJzwtREQe80BffbNj5h1Kpo8GYydKjN1e9aQ#fidnandhYHdWcXxpYCc%2FJ2FgY2RwaXEnKSdicyc%2FNiknZHVsTmB8Jz8ndW5aaWxzYFowNFZJbG5QQD1mQVFiYEFRa042fU5QTXB9NDNwfHZ8S1xpNFJfUF1%2Ff3c9NktiNkFPYjxwSTxXY0RpYnM8SDJAaHFMX2AzUU9udnJ9NkdgbEdUNFBJTjIyTjU1aTM9N19mQHUnKSdjd2poVmB3c2B3Jz9xd3BgKSdnZGZuYndqcGthRmppancnPycmY2NjY2NjJyknaWR8anBxUXx1YCc%2FJ3Zsa2JpYFpscWBoJ3gl" // A$299
 };
