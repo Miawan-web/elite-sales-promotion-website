@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { validateOrder, deliveryFor } = require('../api/_lib/shared');
+const { validateOrder, deliveryFor, remainingStock } = require('../api/_lib/shared');
 
 const NOW = new Date('2026-12-01T00:00:00Z');
 const addr = (over = {}) => ({
@@ -59,4 +59,11 @@ test('ignores client-sent prices and unknown hampers; company needs a name', () 
 test('orders close after 15 Dec 2026 Sydney time', () => {
   assert.deepStrictEqual(validateOrder(base(), new Date('2026-12-15T12:00:00Z')).errors, []);          // 15 Dec 23:00 Sydney: open
   assert.ok(validateOrder(base(), new Date('2026-12-15T13:30:00Z')).errors.some(e => /closed/.test(e))); // 16 Dec 00:30 Sydney: closed
+});
+
+test('remaining stock: per hamper, never negative, limited by the 150 total', () => {
+  assert.deepStrictEqual(remainingStock([]), { hampers: { 'festive-joy': 50, 'scent-and-sweet': 50, 'grand-celebration': 50 }, total: 150 });
+  assert.deepStrictEqual(remainingStock([{ hamper: 'festive-joy', qty: '53' }, { hamper: 'scent-and-sweet', qty: 47 }]),
+    { hampers: { 'festive-joy': 0, 'scent-and-sweet': 3, 'grand-celebration': 50 }, total: 50 });
+  assert.strictEqual(remainingStock([{ hamper: 'festive-joy', qty: 150 }]).hampers['grand-celebration'], 0);
 });

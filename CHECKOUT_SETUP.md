@@ -5,7 +5,8 @@ The static site (GitHub Pages) calls a Vercel function that saves the order in S
 ## Rules implemented
 - Any mix of hampers per address; up to 10 addresses per order; one payment for the whole order.
 - Delivery from Sydney CBD, estimated from the postcode (`christmas-hampers/postcode-distance.json`, straight-line distance to the postcode centre): up to 10 km free, up to 30 km A$15 per address (charged once per address), beyond 30 km or unknown postcode: not delivered.
-- Stock: 50 per hamper, 150 total. Unpaid checkouts hold stock for 35 minutes.
+- Stock: 50 per hamper, 150 total. Unpaid checkouts hold stock for 35 minutes. The order page reads `GET /api/stock`, shows what is left and disables sold-out hampers.
+- Existing databases: run `supabase/schema.sql` again (safe to repeat) to add `create_order_reserved`.
 - Orders close 15 Dec 2026 (Sydney time). Preferred date 18–22 Dec 2026.
 
 ## One-time setup

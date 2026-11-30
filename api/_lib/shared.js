@@ -107,6 +107,15 @@ function validateOrder(body, now = new Date()) {
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// What can still be sold, given the rows returned by the reserved_stock() database function.
+function remainingStock(reserved) {
+  const held = Object.fromEntries((reserved || []).map(r => [r.hamper, Number(r.qty)]));
+  const total = Math.max(0, TOTAL_CAP - Object.values(held).reduce((s, q) => s + q, 0));
+  const hampers = {};
+  for (const [id, h] of Object.entries(HAMPERS)) hampers[id] = Math.max(0, Math.min(h.cap - (held[id] || 0), total));
+  return { hampers, total };
+}
+
 function cors(req, res) {
   const allowed = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
   const origin = req.headers.origin;
@@ -120,4 +129,4 @@ function cors(req, res) {
   return false;
 }
 
-module.exports = { HAMPERS, TOTAL_CAP, MAX_ADDRESSES, TIMES, deliveryFor, validateOrder, sydneyToday, esc, cors };
+module.exports = { HAMPERS, TOTAL_CAP, MAX_ADDRESSES, TIMES, deliveryFor, validateOrder, sydneyToday, remainingStock, esc, cors };

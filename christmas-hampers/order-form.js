@@ -12,9 +12,46 @@
   const tpl = document.getElementById('addr-template');
   const $ = id => document.getElementById(id);
   let distances = null; // postcode -> km from Sydney CBD (null until loaded)
+  let stock = null;     // { hampers: { id: left }, total } (null if unknown; the server always checks again)
 
   fetch('postcode-distance.json').then(r => r.json()).then(d => { distances = d; refresh(); }).catch(() => { refresh(); });
   if (new URLSearchParams(location.search).get('cancelled')) $('cancelled').hidden = false;
+
+  function loadStock() {
+    return fetch((window.ESP_API_BASE || '') + '/api/stock', { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : Promise.reject(new Error('stock')))
+      .then(s => { if (s && s.hampers) { stock = s; refresh(); } })
+      .catch(() => {});
+  }
+  window.addEventListener('pageshow', e => { if (e.persisted) loadStock(); });
+
+  // Disable sold-out hampers, show what is left, and block quantities above it (summed over all addresses).
+  function applyStock() {
+    const wanted = {};
+    Object.keys(HAMPERS).forEach(id => {
+      const soldOut = !!stock && stock.hampers[id] === 0;
+      blocks().forEach(b => {
+        const input = b.querySelector('[data-item="' + id + '"]');
+        if (soldOut) input.value = 0;
+        input.disabled = soldOut;
+      });
+      wanted[id] = blocks().reduce((s, b) => s + qty(b, id), 0);
+    });
+    const overTotal = !!stock && Object.values(wanted).reduce((s, q) => s + q, 0) > stock.total;
+    blocks().forEach(b => Object.keys(HAMPERS).forEach(id => {
+      const input = b.querySelector('[data-item="' + id + '"]'), label = b.querySelector('[data-stock="' + id + '"]');
+      const left = stock ? stock.hampers[id] : null;
+      let problem = '';
+      if (left !== null && wanted[id] > left) problem = 'Only ' + left + ' left across all addresses.';
+      else if (overTotal && qty(b, id)) problem = 'Only ' + stock.total + ' hampers left in total.';
+      input.setCustomValidity(problem);
+      label.textContent = left === null ? '' : left === 0 ? 'Sold out' : problem || left + ' left';
+      label.classList.toggle('short', left === 0 || !!problem);
+    }));
+    const allGone = !!stock && Object.keys(HAMPERS).every(id => stock.hampers[id] === 0);
+    $('sold-out').hidden = !allGone;
+    $('review-button').disabled = allGone;
+  }
 
   const blocks = () => Array.from(list.querySelectorAll('.addr'));
   const field = (b, f) => b.querySelector('[data-f="' + f + '"]');
@@ -37,8 +74,8 @@
   function refresh() {
     const company = form.elements.customerType.value === 'company';
     $('company-field').hidden = !company; $('companyName').disabled = !company; $('companyName').required = company;
+    applyStock();
     let product = 0, delivery = 0, unknown = false, wine = false;
-    const lines = [];
     blocks().forEach((b, i) => {
       b.querySelector('.addr-title').textContent = 'Delivery address ' + (i + 1);
       b.querySelector('[data-remove]').hidden = blocks().length === 1;
@@ -55,8 +92,8 @@
       else { unknown = true; note = 'Enter postcode for delivery fee'; }
       product += sub;
       b.querySelector('.addr-total').textContent = 'Hampers A$' + sub + ' · ' + note;
-      b.querySelector('[data-item="festive-joy"]').setCustomValidity(count ? '' : 'Choose at least one hamper for this address.');
-      lines.push(count);
+      const first = b.querySelector('[data-item]:not(:disabled)');
+      if (!count && first && !first.validationMessage) first.setCustomValidity('Choose at least one hamper for this address.');
     });
     $('age-field').hidden = !wine; $('ageConfirmed').required = wine;
     const s = $('summary'); s.replaceChildren();
@@ -119,6 +156,7 @@
     try {
       const r = await fetch((window.ESP_API_BASE || '') + '/api/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(gather()) });
       const j = await r.json().catch(() => ({}));
+      if (r.status === 409) loadStock();
       if (!r.ok || !j.url) throw new Error(j.error || 'We could not start payment. Please try again.');
       const u = new URL(j.url);
       if (u.protocol !== 'https:' || u.hostname !== 'checkout.stripe.com') throw new Error('Unexpected payment address.');
@@ -130,6 +168,7 @@
   });
 
   addAddress();
+  loadStock();
   const pre = new URLSearchParams(location.search).get('hamper');
   if (HAMPERS[pre]) list.querySelector('[data-item="' + pre + '"]').value = 1;
   refresh();

@@ -65,3 +65,64 @@ language sql security definer set search_path = public as $$
   group by i.hamper
 $$;
 revoke all on function public.reserved_stock() from public, anon, authenticated;
+
+-- Check stock and save the whole order in one transaction. The advisory lock lets one checkout at a time
+-- through, so two buyers cannot both take the last hamper.
+-- Returns null when saved, otherwise the hamper id that is short, or 'total'.
+create or replace function public.create_order_reserved(p_order jsonb, p_addresses jsonb, p_caps jsonb, p_total_cap integer)
+returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  v_order_id uuid := (p_order->>'id')::uuid;
+  v_short text;
+  v_wanted bigint;
+  v_held bigint;
+  v_address jsonb;
+  v_position bigint;
+  v_address_id uuid;
+begin
+  perform pg_advisory_xact_lock(hashtext('esp_hamper_stock'));
+
+  select w.hamper into v_short
+  from (
+    select i->>'hamper' as hamper, sum((i->>'quantity')::integer) as qty
+    from jsonb_array_elements(p_addresses) a, jsonb_array_elements(a->'items') i
+    group by 1
+  ) w
+  left join reserved_stock() h on h.hamper = w.hamper
+  where coalesce(h.qty, 0) + w.qty > coalesce((p_caps->>w.hamper)::integer, 0)
+  limit 1;
+  if v_short is not null then return v_short; end if;
+
+  select coalesce(sum((i->>'quantity')::integer), 0) into v_wanted
+  from jsonb_array_elements(p_addresses) a, jsonb_array_elements(a->'items') i;
+  select coalesce(sum(r.qty), 0) into v_held from reserved_stock() r;
+  if v_held + v_wanted > p_total_cap then return 'total'; end if;
+
+  insert into orders (id, status, customer_type, company_name, contact_name, contact_email, contact_phone,
+    age_confirmed, product_total, delivery_total, total)
+  values (v_order_id, 'pending_payment', p_order->>'customer_type', coalesce(p_order->>'company_name', ''),
+    p_order->>'contact_name', p_order->>'contact_email', p_order->>'contact_phone',
+    (p_order->>'age_confirmed')::boolean, (p_order->>'product_total')::integer,
+    (p_order->>'delivery_total')::integer, (p_order->>'total')::integer);
+
+  for v_address, v_position in select value, ordinality from jsonb_array_elements(p_addresses) with ordinality loop
+    insert into order_addresses (order_id, position, recipient_name, recipient_phone, delivery_company, address,
+      suburb, postcode, delivery_km, delivery_fee, preferred_date, preferred_time, delivery_notes, gift_message, allergies)
+    values (v_order_id, v_position, v_address->>'recipient_name', v_address->>'recipient_phone',
+      coalesce(v_address->>'delivery_company', ''), v_address->>'address', v_address->>'suburb', v_address->>'postcode',
+      (v_address->>'delivery_km')::numeric, (v_address->>'delivery_fee')::integer, (v_address->>'preferred_date')::date,
+      v_address->>'preferred_time', coalesce(v_address->>'delivery_notes', ''),
+      coalesce(v_address->>'gift_message', ''), coalesce(v_address->>'allergies', ''))
+    returning id into v_address_id;
+
+    insert into order_items (order_id, order_address_id, hamper, quantity, unit_price)
+    select v_order_id, v_address_id, i->>'hamper', (i->>'quantity')::integer, (i->>'unit_price')::integer
+    from jsonb_array_elements(v_address->'items') i;
+  end loop;
+
+  return null;
+end
+$$;
+revoke all on function public.create_order_reserved(jsonb, jsonb, jsonb, integer) from public, anon, authenticated;
+grant execute on function public.create_order_reserved(jsonb, jsonb, jsonb, integer) to service_role;
