@@ -20,7 +20,7 @@ The static site (GitHub Pages) calls a Vercel function that saves the order in S
 | `SUPABASE_URL` | Supabase project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key (server only) |
 | `SITE_URL` | `https://www.elitesalespromotion.com` |
-| `ALLOWED_ORIGINS` | `https://www.elitesalespromotion.com` (comma separated) |
+| `ALLOWED_ORIGINS` | `https://www.elitesalespromotion.com` (comma separated; add the Vercel preview URL if you test the order page from it) |
 | `STRIPE_CONNECTED_ACCOUNT_ID` | only if payments go to a Stripe Connect account: its id (`acct_…`). Checkout is then created as a direct charge on that account. Leave blank to charge the account that owns the secret key |
 | `RESEND_API_KEY` | optional, for confirmation emails (verify the sending domain in Resend) |
 | `FROM_EMAIL` | optional, e.g. `ESP Hampers <orders@elitesalespromotion.com>` |
