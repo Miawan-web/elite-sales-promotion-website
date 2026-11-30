@@ -85,8 +85,8 @@ begin
 
   select w.hamper into v_short
   from (
-    select i->>'hamper' as hamper, sum((i->>'quantity')::integer) as qty
-    from jsonb_array_elements(p_addresses) a, jsonb_array_elements(a->'items') i
+    select i.value->>'hamper' as hamper, sum((i.value->>'quantity')::integer) as qty
+    from jsonb_array_elements(p_addresses) a, jsonb_array_elements(a.value->'items') i
     group by 1
   ) w
   left join reserved_stock() h on h.hamper = w.hamper
@@ -94,8 +94,8 @@ begin
   limit 1;
   if v_short is not null then return v_short; end if;
 
-  select coalesce(sum((i->>'quantity')::integer), 0) into v_wanted
-  from jsonb_array_elements(p_addresses) a, jsonb_array_elements(a->'items') i;
+  select coalesce(sum((i.value->>'quantity')::integer), 0) into v_wanted
+  from jsonb_array_elements(p_addresses) a, jsonb_array_elements(a.value->'items') i;
   select coalesce(sum(r.qty), 0) into v_held from reserved_stock() r;
   if v_held + v_wanted > p_total_cap then return 'total'; end if;
 
@@ -117,7 +117,7 @@ begin
     returning id into v_address_id;
 
     insert into order_items (order_id, order_address_id, hamper, quantity, unit_price)
-    select v_order_id, v_address_id, i->>'hamper', (i->>'quantity')::integer, (i->>'unit_price')::integer
+    select v_order_id, v_address_id, i.value->>'hamper', (i.value->>'quantity')::integer, (i.value->>'unit_price')::integer
     from jsonb_array_elements(v_address->'items') i;
   end loop;
 
