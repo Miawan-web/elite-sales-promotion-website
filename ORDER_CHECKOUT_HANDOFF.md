@@ -1,5 +1,7 @@
 # Required order details and Stripe handoff for Eric
 
+Superseded by CHECKOUT_SETUP.md: the order page now saves orders and starts Stripe Checkout through the Vercel API. The notes below are the original requirements.
+
 Implemented: each Pay button opens order.html with the selected hamper. Company/Individual is required; Company requires a company name. Contact name/email/phone, recipient name/phone, address/suburb/postcode, desired receiving date/time, order quantity, and acknowledgements are required. Recipient can copy contact details. Gift message, delivery notes, receiving venue and allergies are optional. Order review safely displays entered text.
 
 ## Current state — NOT accepting payment
