@@ -154,10 +154,13 @@
     const btn = $('continue'), err = $('error');
     err.textContent = ''; btn.disabled = true; btn.textContent = 'Starting payment…';
     try {
-      const r = await fetch((window.ESP_API_BASE || '') + '/api/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(gather()) });
+      // The firewall's rate-limit reply has no CORS headers, so from another domain it looks like a network failure.
+      const r = await fetch((window.ESP_API_BASE || '') + '/api/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(gather()) })
+        .catch(() => { throw new Error('We could not reach the payment service. Please check your connection. If you have tried several times, wait 10 minutes and try again.'); });
+      if (r.status === 429) throw new Error('Too many attempts. Please wait 10 minutes and try again.');
       const j = await r.json().catch(() => ({}));
       if (r.status === 409) loadStock();
-      if (!r.ok || !j.url) throw new Error(j.error || 'We could not start payment. Please try again.');
+      if (!r.ok || !j.url) throw new Error(typeof j.error === 'string' ? j.error : 'We could not start payment. Please try again.');
       const u = new URL(j.url);
       if (u.protocol !== 'https:' || u.hostname !== 'checkout.stripe.com') throw new Error('Unexpected payment address.');
       location.href = u.href;
