@@ -1,17 +1,8 @@
 'use strict';
-const { HAMPERS, esc } = require('./_lib/shared');
-const { getStripe, getSupabase, sendEmail } = require('./_lib/clients');
+const { HAMPERS, esc } = require('./shared');
+const { sendEmail } = require('./clients');
 
 const ADMIN = process.env.ADMIN_EMAIL || 'Admin@elitesalespromotion.com';
-
-function rawBody(req) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    req.on('data', c => chunks.push(c));
-    req.on('end', () => resolve(Buffer.concat(chunks)));
-    req.on('error', reject);
-  });
-}
 
 async function orderSummary(db, orderId) {
   const { data: o } = await db.from('orders').select('*, order_addresses(*, order_items(*))').eq('id', orderId).single();
@@ -41,6 +32,10 @@ async function handlePaid(db, session) {
   if (!o) return console.error('Paid session for unknown order', orderId);
   if (session.currency !== 'aud' || session.amount_total !== o.total * 100) {
     console.error('Amount mismatch', orderId, session.amount_total, o.total);
+    // paid_at marks "money received, needs a person": the order stays unconfirmed and is reported only once.
+    const { data: flagged, error: fErr } = await db.from('orders').update({ paid_at: new Date().toISOString() }).eq('id', orderId).is('paid_at', null).select('id');
+    if (fErr) throw fErr;
+    if (!flagged || !flagged.length) return;
     await sendEmail({ to: ADMIN, subject: 'CHECK ORDER: payment amount mismatch ' + orderId, html: '<p>Stripe session ' + esc(session.id) + ' paid ' + esc(session.amount_total) + ' ' + esc(session.currency) + ' but the order total is A$' + esc(o.total) + '. Order left unconfirmed.</p>' });
     return;
   }
@@ -56,30 +51,4 @@ async function handlePaid(db, session) {
   await sendEmail({ to: o.contact_email, subject: 'Your ESP Christmas hamper order is confirmed', html: '<p>Thank you, ' + esc(o.contact_name) + '. We have received your payment.</p><p>Dispatch is 18–22 December 2026. Preferred delivery dates and times are requests and will be confirmed separately; dispatch is not a guaranteed arrival date.</p>' + detailsHtml(o) + '<p>Questions: Admin@elitesalespromotion.com</p>' });
 }
 
-module.exports = async (req, res) => {
-  if (req.method !== 'POST') { res.statusCode = 405; return res.end(); }
-  let event;
-  try {
-    event = getStripe().webhooks.constructEvent(await rawBody(req), req.headers['stripe-signature'], process.env.STRIPE_WEBHOOK_SECRET);
-  } catch (e) { res.statusCode = 400; return res.end('Invalid signature'); }
-
-  // With a Connect account, only act on events from that account (use a Connect webhook endpoint).
-  const acct = process.env.STRIPE_CONNECTED_ACCOUNT_ID;
-  if (acct && event.account !== acct) { res.statusCode = 200; return res.end('ignored'); }
-
-  const db = getSupabase();
-  try {
-    const s = event.data.object;
-    if (event.type === 'checkout.session.completed' && s.payment_status === 'paid') await handlePaid(db, s);
-    else if (event.type === 'checkout.session.async_payment_succeeded') await handlePaid(db, s);
-    else if (event.type === 'checkout.session.expired' || event.type === 'checkout.session.async_payment_failed') {
-      const id = (s.metadata && s.metadata.order_id) || s.client_reference_id;
-      if (id) await db.from('orders').update({ status: 'expired' }).eq('id', id).eq('status', 'pending_payment');
-    }
-    res.statusCode = 200; res.end('ok');
-  } catch (e) {
-    console.error('webhook failed', event.type, e);
-    res.statusCode = 500; res.end('error'); // Stripe will retry
-  }
-};
-module.exports.config = { api: { bodyParser: false } };
+module.exports = { handlePaid };

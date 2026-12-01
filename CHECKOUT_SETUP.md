@@ -11,13 +11,13 @@ The static site (GitHub Pages) calls a Vercel function that saves the order in S
 
 ## One-time setup
 1. **Supabase**: create a project, open SQL Editor, run `supabase/schema.sql`.
-2. **Stripe**: no products needed (prices are sent per order). Create the webhook endpoint `https://<your-vercel-domain>/api/stripe-webhook` for events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`. Copy its signing secret. If you set `STRIPE_CONNECTED_ACCOUNT_ID`, create the endpoint as a **Connect** webhook ("Listen to events on Connected accounts") so events from that account are delivered; the secret is that endpoint's.
+2. **Stripe**: no products and no webhook needed. `/api/reconcile` runs every minute (Vercel Cron, needs a Pro plan) and asks Stripe whether each unpaid order has been paid. Use a restricted key with Checkout Sessions: Write (including on connected accounts if `STRIPE_CONNECTED_ACCOUNT_ID` is set).
 3. **Vercel**: import this GitHub repo as a project and add these Environment Variables (never commit them):
 
 | Name | Value |
 |---|---|
-| `STRIPE_SECRET_KEY` | Stripe secret key (`sk_live_…`, use `sk_test_…` first) |
-| `STRIPE_WEBHOOK_SECRET` | `whsec_…` from step 2 |
+| `STRIPE_SECRET_KEY` | restricted key (`rk_live_…`) with Checkout Sessions: Write; `rk_test_…` or `sk_test_…` for testing |
+| `CRON_SECRET` | a long random string (e.g. `openssl rand -hex 32`); Vercel sends it with each cron call |
 | `SUPABASE_URL` | Supabase project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key (server only) |
 | `SITE_URL` | `https://www.elitesalespromotion.com` |
@@ -28,11 +28,11 @@ The static site (GitHub Pages) calls a Vercel function that saves the order in S
 | `ADMIN_EMAIL` | optional, defaults to Admin@elitesalespromotion.com |
 
 4. Put the Vercel URL in `christmas-hampers/config.js` (`window.ESP_API_BASE = "https://<project>.vercel.app"`). If the whole site is served from Vercel, leave it blank.
-5. **Test in Stripe test mode first** (test keys, test webhook, card 4242 4242 4242 4242): one address, several addresses, a >10 km address, an outside-area postcode, wine hamper, declined card, abandoned checkout, and check the order shows `paid` in Supabase and both emails arrive. Then switch to live keys.
+5. **Test before publishing**: one address, several addresses, a >10 km address, an outside-area postcode, wine hamper, declined card, abandoned checkout, and check the order shows `paid` in Supabase within a few minutes and both emails arrive. Delete test orders before opening to customers.
 
 ## Known limits
 - Distance is straight-line from the postcode centre, so addresses near 10 km / 30 km can fall either side. Adjust `FREE_KM` / `MID_KM` in `api/_lib/shared.js` and the same constants in `order-form.js`.
 - If the customer cancels at Stripe they return to an empty form (details are deliberately not stored in the browser).
-- A paid order only keeps its stock once the webhook marks it `paid`. If webhooks are not arriving, stock is released after 35 minutes, so check Stripe deliveries.
+- A paid order only keeps its stock once `/api/reconcile` marks it `paid`. If the cron stops (check Vercel logs), stock is released after 35 minutes.
 - No rate limiting on `/api/create-checkout`; enable Vercel Firewall rate limiting if abuse appears.
 - This repo's older `payment-links.js` / `payments.js` are no longer used by the order page.
